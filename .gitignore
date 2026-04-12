@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+.venv/
+venv/
+env/
+.env
+/tmp/
+fb_raw.html
+fb_listing_data.json
+fb_marketplace_results.json
