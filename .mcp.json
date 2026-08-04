@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "fb-marketplace": {
+      "command": "python",
+      "args": ["-m", "fb_analyzer.mcp_server"],
+      "env": {
+        "PYTHONPATH": "${CLAUDE_PLUGIN_ROOT}"
+      }
+    }
+  }
+}

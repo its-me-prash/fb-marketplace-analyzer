@@ -1,0 +1,20 @@
+{
+  "name": "fb-marketplace-analyzer",
+  "version": "2.0.0",
+  "description": "Analyze Facebook Marketplace listings: 0-100 scam score, market price comparison, vehicle deep analysis and image download. Ships a skill + MCP server. No API keys, no login.",
+  "author": {
+    "name": "Prash",
+    "url": "https://github.com/its-me-prash"
+  },
+  "homepage": "https://github.com/its-me-prash/fb-marketplace-analyzer",
+  "repository": "https://github.com/its-me-prash/fb-marketplace-analyzer",
+  "license": "MIT",
+  "keywords": [
+    "facebook-marketplace",
+    "scam-detection",
+    "price-comparison",
+    "mcp",
+    "scraper",
+    "used-cars"
+  ]
+}

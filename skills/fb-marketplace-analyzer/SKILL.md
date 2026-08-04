@@ -11,9 +11,10 @@ description: >
   and generates a full purchase recommendation. Works WITHOUT API keys or login — pure Python
   stdlib. Supports vehicles (cars, motorcycles), electronics, furniture, real estate, and all
   other categories. Handles share links, direct item links, and mobile links.
+license: MIT
 ---
 
-# Facebook Marketplace Analyzer — Claude Skill
+# Facebook Marketplace Analyzer — Skill
 
 ## When to Use
 
@@ -23,106 +24,102 @@ Trigger this skill when ANY of these are true:
 - User asks about a Facebook Marketplace listing in any language
 - User pastes a link and wants a purchase opinion
 
-## How It Works
+## Step 0: Prefer the MCP server if connected
 
-This skill bundles a complete Python analyzer in `fb_analyzer/`. Claude copies it to the
-working directory, runs it, then enriches the output with Claude Vision image analysis.
+If the `fb-marketplace` MCP server is available (tools `fb_analyze_listing`,
+`fb_scrape_listing`, `fb_score_listing`, `fb_compare_prices`), call
+`fb_analyze_listing` with the user's URL instead of running Python manually,
+then continue with **Step 4** (image analysis) and **Step 5** (report).
+Otherwise follow the manual workflow below.
 
-**No API keys, no login, no pip installs.** Pure Python 3.8+ stdlib.
+## How It Works (manual workflow)
 
-## Step-by-Step Workflow
+The `fb_analyzer` Python package does the heavy lifting. It is pure Python
+3.8+ stdlib — **no API keys, no login, no pip installs**.
 
-### Step 1: Copy the analyzer to working directory
+### Step 1: Locate the `fb_analyzer` package
+
+The package ships in one of two places relative to this SKILL.md:
+- **Bundled skill (claude.ai upload):** directly next to this file (`./fb_analyzer/`)
+- **Plugin / repo checkout:** two directories up, at the repo root (`../../fb_analyzer/`)
+
+Find it and remember the parent directory as `PKG_DIR`:
 
 ```bash
-cp -r /mnt/skills/user/fb-marketplace-analyzer/fb_analyzer /home/claude/fb_analyzer
+# From the directory containing this SKILL.md:
+ls fb_analyzer/__init__.py 2>/dev/null && PKG_DIR="$(pwd)" || PKG_DIR="$(cd ../.. && pwd)"
 ```
 
-### Step 2: Run the scraper + full analysis pipeline
+### Step 2: Run the full analysis pipeline
 
 ```bash
-cd /home/claude
 python3 -c "
 import json, sys
-sys.path.insert(0, '.')
+sys.path.insert(0, r'''PKG_DIR_HERE''')
 from fb_analyzer.scraper import scrape
 from fb_analyzer.analyzer import analyze
 from fb_analyzer.scam_scorer import calculate_scam_score
 from fb_analyzer.price_comparator import compare_prices
 
-# Scrape listing
-result = scrape('USER_URL_HERE', output_dir='/home/claude/fb_images')
-
+result = scrape('USER_URL_HERE', output_dir='./fb_images')
 if not result.get('success'):
     print(json.dumps({'success': False, 'error': result.get('error')}))
     sys.exit(1)
 
 listing = result['listing']
-
-# Analyze
 analysis = analyze(listing)
-
-# Scam score
 scam = calculate_scam_score(listing, analysis)
-
-# Price comparison (searches Google)
 prices = compare_prices(analysis)
 
-# Output everything
-output = {
+print(json.dumps({
     'success': True,
     'listing': listing,
     'analysis': analysis,
     'scam_score': scam,
     'price_comparison': prices,
-}
-print(json.dumps(output, indent=2, ensure_ascii=False, default=str))
-" 2>/tmp/fb_stderr.log
+}, indent=2, ensure_ascii=False, default=str))
+"
 ```
 
-Replace `USER_URL_HERE` with the actual URL from the user's message.
+Replace `PKG_DIR_HERE` with the directory from Step 1 and `USER_URL_HERE`
+with the URL from the user's message.
 
 **If the scraper fails** (HTTP 403, timeout, etc.):
-- Tell the user Facebook may be blocking — suggest trying a VPN
-- Check `/tmp/fb_stderr.log` for error details
-- If raw HTML was saved (`/tmp/fb_raw.html`), examine it for clues
+- Facebook may be blocking automated requests — tell the user and ask them to
+  paste the listing text + screenshots manually
+- Build the `listing` dict from the pasted data and continue with
+  `analyze()` + `calculate_scam_score()` (skip `scrape()`)
 
 ### Step 3: Parse the JSON output
 
-Read the JSON output from stdout. Key fields:
+Key fields:
 
 ```
-output.listing.title         → Listing title
-output.listing.price         → Price (string)
-output.listing.currency      → Currency code
-output.listing.description   → Full description
-output.listing.location      → Location
-output.listing.seller         → Seller name
-output.listing.image_count   → Number of images found
+output.listing.title             → Listing title
+output.listing.price             → Price (string)
+output.listing.currency          → Currency code
+output.listing.description       → Full description
+output.listing.location          → Location
+output.listing.seller            → Seller name
+output.listing.image_count       → Number of images found
 output.listing.downloaded_images → List of local file paths
 
-output.analysis.category     → "vehicle" | "electronics" | "furniture" | ...
-output.analysis.price        → Parsed numeric price (float)
-output.analysis.vehicle_details → {year, mileage_km, horsepower, fuel_type, ...}
+output.analysis.category         → "vehicle" | "electronics" | "furniture" | ...
+output.analysis.price            → Parsed numeric price (float)
+output.analysis.vehicle_details  → {year, mileage_km, horsepower, fuel_type, ...}
 
-output.scam_score.score      → 0-100 trust score
-output.scam_score.rating     → Human-readable rating with emoji
-output.scam_score.factors    → Array of scored factors
+output.scam_score.score          → 0-100 trust score
+output.scam_score.rating         → Human-readable rating with emoji
+output.scam_score.factors        → Array of scored factors
 
-output.price_comparison.market_avg    → Average market price
-output.price_comparison.diff_percent  → % difference from listing price
-output.price_comparison.verdict       → Price assessment with emoji
+output.price_comparison.market_avg   → Average market price
+output.price_comparison.diff_percent → % difference from listing price
+output.price_comparison.verdict      → Price assessment with emoji
 ```
 
-### Step 4: View and analyze images with Claude Vision
+### Step 4: View and analyze images with vision
 
-List downloaded images:
-
-```bash
-ls -la /home/claude/fb_images/
-```
-
-Then use the `view` tool on each image file. For each image, analyze:
+The images are in `./fb_images/`. View each one. For each image, analyze:
 
 **For vehicles:**
 - Exterior: paint condition, dents, rust, scratches, panel gaps (accident indicator)
@@ -181,7 +178,7 @@ If price is below market, note whether it's a deal or a scam signal.
 
 ## 📸 Bildanalyse
 
-For each image viewed with Claude Vision, provide specific observations.
+For each image viewed, provide specific observations.
 Note anything suspicious or concerning.
 
 ## ⚠️ Red Flags
@@ -208,6 +205,6 @@ Clear buy / negotiate / avoid recommendation with reasoning.
 - Only PUBLIC listings can be scraped — login-required content won't work
 - Facebook CDN image URLs expire within hours — images are downloaded immediately
 - If scraping fails, ask the user to paste the listing text + screenshots manually
-- The price comparator searches Google — results depend on search availability
+- The price comparator searches the web — results depend on search availability
 - Always present the scam score WITH the factor breakdown, not just the number
 - Speak the user's language (German if they write German, English if English)
