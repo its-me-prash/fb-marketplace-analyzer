@@ -14,7 +14,7 @@ except (AttributeError, ValueError):
     pass
 
 from fb_analyzer.analyzer import analyze, parse_price, detect_category, extract_vehicle_details
-from fb_analyzer.scam_scorer import calculate_scam_score
+from fb_analyzer.scam_scorer import calculate_scam_score, format_scam_report
 from fb_analyzer.scraper import extract_og_tags, extract_all_images, build_listing
 
 
@@ -130,6 +130,40 @@ def test_scam_scorer():
     return passed, total
 
 
+def test_unassessable_factor_excluded():
+    """Seller data is unavailable anonymously — it must not score a neutral 5/10."""
+    base = {
+        "title": "BMW 320d Touring F31 2017",
+        "description": (
+            "BMW 320d Touring, 145.000 km, 190 PS, Automatik, Diesel, TÜV bis "
+            "03/2027. Sehr gepflegt, scheckheftgepflegt, Nichtraucherfahrzeug."
+        ),
+        "image_count": 5,
+    }
+    anon = dict(base, seller="", seller_joined="")
+    known = dict(base, seller="Max Mustermann", seller_joined="2019")
+
+    anon_score = calculate_scam_score(anon, analyze(anon))
+    known_score = calculate_scam_score(known, analyze(known))
+
+    checks = [
+        ("factor marked not assessable", "Verkäufer-Profil" in anon_score["not_assessable"]),
+        ("max drops out of total", anon_score["max_points"] == 90),
+        ("known seller counts fully", known_score["max_points"] == 100),
+        ("known seller not flagged", known_score["not_assessable"] == []),
+        ("score stays in range", 0 <= anon_score["score"] <= 100),
+        (
+            "report discloses the gap",
+            "Nicht in die Wertung" in format_scam_report(anon_score),
+        ),
+    ]
+    passed = 0
+    for label, ok in checks:
+        print(f"  {'✅' if ok else '❌'} {label}")
+        passed += ok
+    return passed, len(checks)
+
+
 def test_og_parsing():
     """Test OG tag extraction from HTML."""
     html = '''
@@ -166,6 +200,7 @@ if __name__ == "__main__":
         ("Category Detection", test_category_detection),
         ("Vehicle Extraction", test_vehicle_extraction),
         ("Scam Scorer", test_scam_scorer),
+        ("Unassessable Factors", test_unassessable_factor_excluded),
         ("OG Tag Parsing", test_og_parsing),
     ]:
         print(f"\n── {name} ──")

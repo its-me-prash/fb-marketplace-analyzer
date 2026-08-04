@@ -124,30 +124,45 @@ def calculate_scam_score(listing, analysis):
     factors.append({"name": "Zeitdruck", "score": score, "max": 10, "note": note})
 
     # ─── Factor 6: Seller credibility (max 10 points) ───
+    # Facebook withholds seller identity, join date and ratings from anonymous
+    # requests — the fields come back empty for every public listing. Scoring a
+    # neutral 5/10 in that case would silently dilute the total toward the
+    # middle for every listing alike, which reads as information where there is
+    # none. When nothing about the seller is knowable, the factor is marked
+    # not applicable and drops out of the normalization entirely.
     seller = listing.get("seller") or ""
     seller_joined = listing.get("seller_joined") or ""
-    score = 5  # Neutral start
 
-    if seller and len(seller) > 2:
-        score += 2
-    if seller_joined:
-        try:
-            join_year = int(re.search(r'(\d{4})', str(seller_joined)).group(1))
-            years_active = datetime.now().year - join_year
-            if years_active >= 3:
-                score = 10
-                note = f"Verkäufer seit {join_year} ({years_active} Jahre) — etabliert"
-            elif years_active >= 1:
-                score = 7
-                note = f"Verkäufer seit {join_year} — relativ neu"
-            else:
-                score = 3
-                note = f"Verkäufer seit {join_year} — sehr neues Konto"
-        except (AttributeError, ValueError):
-            note = "Beitrittsdatum nicht verifizierbar"
+    if not seller and not seller_joined:
+        factors.append({
+            "name": "Verkäufer-Profil",
+            "score": 0,
+            "max": 0,
+            "applicable": False,
+            "note": "Nicht prüfbar — Facebook gibt Verkäufer-Daten anonym nicht heraus",
+        })
     else:
-        note = "Keine Verkäufer-Info verfügbar"
-    factors.append({"name": "Verkäufer-Profil", "score": score, "max": 10, "note": note})
+        score = 5  # Neutral start
+        if seller and len(seller) > 2:
+            score += 2
+        if seller_joined:
+            try:
+                join_year = int(re.search(r'(\d{4})', str(seller_joined)).group(1))
+                years_active = datetime.now().year - join_year
+                if years_active >= 3:
+                    score = 10
+                    note = f"Verkäufer seit {join_year} ({years_active} Jahre) — etabliert"
+                elif years_active >= 1:
+                    score = 7
+                    note = f"Verkäufer seit {join_year} — relativ neu"
+                else:
+                    score = 3
+                    note = f"Verkäufer seit {join_year} — sehr neues Konto"
+            except (AttributeError, ValueError):
+                note = "Beitrittsdatum nicht verifizierbar"
+        else:
+            note = f"Verkäufer '{seller}' — kein Beitrittsdatum verfügbar"
+        factors.append({"name": "Verkäufer-Profil", "score": score, "max": 10, "note": note})
 
     # ─── Factor 7: Vehicle-specific checks (max 10 points) ───
     if category == "vehicle":
@@ -186,9 +201,14 @@ def calculate_scam_score(listing, analysis):
         factors.append({"name": "Kategorie-Check", "score": 7, "max": 10, "note": f"Kategorie: {category}"})
 
     # ─── Calculate total ───
-    total_score = sum(f["score"] for f in factors)
-    total_max = sum(f["max"] for f in factors)
-    normalized = round((total_score / total_max) * 100)
+    # Factors flagged not applicable carry max=0 and are excluded, so the
+    # percentage always reflects only what could actually be checked.
+    scored = [f for f in factors if f.get("max", 0) > 0]
+    skipped = [f for f in factors if f.get("max", 0) == 0]
+
+    total_score = sum(f["score"] for f in scored)
+    total_max = sum(f["max"] for f in scored)
+    normalized = round((total_score / total_max) * 100) if total_max else 0
 
     # Rating
     if normalized >= 90:
@@ -208,6 +228,7 @@ def calculate_scam_score(listing, analysis):
         "total_points": total_score,
         "max_points": total_max,
         "factors": factors,
+        "not_assessable": [f["name"] for f in skipped],
     }
 
 
@@ -220,9 +241,22 @@ def format_scam_report(scam_result):
     lines.append(f"|--------|--------|---------|")
 
     for f in scam_result["factors"]:
+        if f.get("max", 0) == 0:
+            lines.append(f"| {f['name']} | — | {f['note']} |")
+            continue
         bar = "█" * f["score"] + "░" * (f["max"] - f["score"])
         lines.append(f"| {f['name']} | {f['score']}/{f['max']} {bar} | {f['note']} |")
 
     lines.append("")
-    lines.append(f"**Gesamt: {scam_result['total_points']}/{scam_result['max_points']} Punkte → {scam_result['score']}%**")
+    lines.append(
+        f"**Gesamt: {scam_result['total_points']}/{scam_result['max_points']} Punkte "
+        f"→ {scam_result['score']}%**"
+    )
+
+    if scam_result.get("not_assessable"):
+        lines.append("")
+        lines.append(
+            "> Nicht in die Wertung eingeflossen (nicht prüfbar): "
+            + ", ".join(scam_result["not_assessable"])
+        )
     return "\n".join(lines)
