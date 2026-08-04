@@ -33,6 +33,7 @@ jobs:
           python tests/test_analyzer.py
           python tests/test_market_stats.py
           python tests/test_sanitize.py
+          python tests/test_deep_parser.py
 
       - name: Install package with MCP extra
         if: matrix.python-version != '3.9'

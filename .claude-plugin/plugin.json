@@ -1,6 +1,6 @@
 {
   "name": "fb-marketplace-analyzer",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Analyze Facebook Marketplace listings: 0-100 scam score, market price comparison, vehicle deep analysis and image download. Ships a skill + MCP server. No API keys, no login.",
   "author": {
     "name": "Prash",

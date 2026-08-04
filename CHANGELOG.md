@@ -4,6 +4,38 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.2.0] — 2026-08-05
+
+### Added
+- **Deep extraction from the embedded JSON payload.** Listing pages ship their
+  Relay query results as JSON; that record holds far more than the link-preview
+  tags. Newly available: listing age (`creation_time`), sold/pending state,
+  structured condition, coordinates and postal code, delivery options, the
+  complete photo set, and for vehicles the make, model, odometer, transmission,
+  fuel and seller type as discrete fields.
+- Structured vehicle fields now override the text parser. On a listing whose
+  description says *"Bei 87.000 km Service gemacht. Schaltung top."* while the
+  seller selected 145,000 km and automatic, the text parser got both wrong; the
+  structured record gets both right.
+- Sold and pending listings are called out in the CLI and MCP reports, along
+  with how long a listing has been online.
+
+### Changed
+- **A scam-score factor that cannot be checked no longer scores a neutral
+  5/10.** Facebook withholds seller identity, join date and ratings from
+  anonymous requests, so "Verkäufer-Profil" was quietly awarding half marks to
+  every listing alike — presenting a guess as a measurement. It is now marked
+  not assessable, drops out of the normalization (max falls 100 → 90), and the
+  report says so explicitly.
+
+### Notes
+- Deep extraction degrades quietly: with no listing object in the payload the
+  Open Graph result is returned unchanged, so it can only add information.
+- The deep path presents a search-crawler user agent, because that is what
+  Facebook serves the full server-rendered payload to. Disable it with
+  `scrape(url, deep=False)` or `scraper.DEEP_FETCH = False`; see the README for
+  the robots.txt and terms-of-service caveat.
+
 ## [2.1.0] — 2026-08-05
 
 ### Changed
@@ -92,6 +124,7 @@ The AI-tools release: the analyzer now plugs into basically everything.
 - CLI (`fb-analyze`, `python -m fb_analyzer`) with JSON export, plus a
   Claude skill.
 
+[2.2.0]: https://github.com/its-me-prash/fb-marketplace-analyzer/releases/tag/v2.2.0
 [2.1.0]: https://github.com/its-me-prash/fb-marketplace-analyzer/releases/tag/v2.1.0
 [2.0.0]: https://github.com/its-me-prash/fb-marketplace-analyzer/releases/tag/v2.0.0
 [1.0.0]: https://github.com/its-me-prash/fb-marketplace-analyzer/releases/tag/v1.0.0

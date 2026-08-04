@@ -34,6 +34,7 @@ server for AI tools, and a Claude skill/plugin.
 | `fb_analyzer/price_comparator.py` | Web search for market prices + verdict |
 | `fb_analyzer/market_stats.py` | Robust price statistics + vehicle normalization |
 | `fb_analyzer/sanitize.py` | URL allowlist (SSRF) + untrusted-text handling |
+| `fb_analyzer/deep_parser.py` | Structured extraction from the embedded JSON payload |
 | `fb_analyzer/cli.py` | Terminal UI (`fb-analyze`, `python -m fb_analyzer`) |
 | `fb_analyzer/mcp_server.py` | MCP server (`fb-marketplace-mcp`), 4 tools |
 | `skills/fb-marketplace-analyzer/SKILL.md` | Agent skill (Claude Code plugin + claude.ai upload) |
@@ -73,5 +74,15 @@ the same style: print ✅/❌ per case, return `(passed, total)`.
   by strangers; error messages that echo it are sanitized too.
 - Never report a market price from a mean, and never from fewer than three
   comparables. Use `market_stats()` — it encodes both rules.
+- **Deep extraction must never be able to lose a listing.** `extract_deep_fields()`
+  returns `None` when the payload has no listing object, `merge_into_listing()`
+  only ever adds, and `scrape()` wraps the deep path in a try/except plus a
+  plain-user-agent retry. Facebook changes payload shapes without notice; a
+  parse failure has to cost fields, never the whole result.
+- Locate objects in the payload by **shape** (predicate walk), never by a fixed
+  index path — nesting depth varies between renders.
+- A scam-score factor that cannot be checked gets `max: 0` and drops out of the
+  normalization. Never score an unknowable factor with a neutral middle value;
+  that reads as information where there is none.
 - Keep tool schemas flat (no nested params objects) for maximum MCP client
   compatibility.

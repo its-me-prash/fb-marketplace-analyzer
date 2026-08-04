@@ -271,6 +271,37 @@ The comparison therefore works like this:
 Every report states how many prices were used, which were discarded as
 outliers, and how much weight the result deserves.
 
+## Deep extraction
+
+Listing pages are rendered from Relay and ship their query results as JSON
+inside `<script type="application/json">` blocks. That payload carries far
+more than the link-preview tags: creation time (so: how long has this been
+sitting?), sold/pending state, structured condition, coordinates and postal
+code, delivery options, the complete photo set, and for vehicles the make,
+model, odometer, transmission, fuel and seller type as discrete fields.
+
+Structured fields beat text parsing, and not by a little. Given a description
+reading *"Bei 87.000 km Service gemacht. Schaltung top."* on a car whose
+seller selected 145,000 km and automatic, the text parser reports 87,000 km
+and manual — both wrong. The structured record gets both right.
+
+Deep extraction runs by default and **degrades quietly**: when the payload
+holds no listing object, the Open Graph result is returned unchanged, so this
+path can only ever add information.
+
+> **A note on how this works.** Facebook serves the full server-rendered
+> payload to clients it classifies as search-engine crawlers, and the thin
+> variant (or an outright refusal) to everything else — so the deep path
+> presents a crawler user agent. Facebook's `robots.txt` allows named search
+> crawlers and disallows everything else, and automated access is against
+> Facebook's terms regardless. Decide for yourself whether that trade is one
+> you want. To stay on the plain Open Graph path:
+>
+> ```python
+> scrape(url, deep=False)                    # per call
+> fb_analyzer.scraper.DEEP_FETCH = False     # globally
+> ```
+
 ## How it works
 
 Facebook serves **Open Graph meta tags** in every public listing page for social sharing previews. This tool extracts:
