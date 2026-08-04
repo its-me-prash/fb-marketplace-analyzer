@@ -244,6 +244,33 @@ The scam score is calculated from 7 weighted factors:
 - 30-49: 🟠 Suspicious
 - 0-29: 🔴 Likely scam
 
+## Market price methodology
+
+Scraped price samples are small, right-skewed and full of unrelated hits, so a
+plain average is not usable — a single mistyped listing can move it by 60%.
+The comparison therefore works like this:
+
+1. **Log space.** Prices are roughly lognormal with a heavy upper tail, so all
+   filtering happens on `ln(price)`, which removes most of the skew.
+2. **Outlier removal via modified z-score.** `M = 0.6745 * (x - median) / MAD`,
+   flagged above `3.5` (Iglewicz & Hoaglin). Preferred over the common
+   `1.5 × IQR` fence, which flags a perfectly normal point in roughly a
+   quarter of samples at n=20. Skipped below n=8, and when MAD collapses to
+   zero because most asking prices are identical round numbers.
+3. **Median, never the mean.** The geometric mean is reported alongside as a
+   cross-check — if the two diverge materially, the sample is flagged rather
+   than trusted.
+4. **Sample-size gates.** `reliable` at n≥5, `provisional` at n=3–4, and below
+   three comparables **no price verdict is issued at all** — only the range.
+5. **Vehicle normalization.** Comparables are adjusted to the subject's
+   mileage and age using published hedonic coefficients for the European
+   market (≈ −7.3% per year, ≈ −0.28% per 1,000 km), from Kihm & Vance (2014,
+   ADAC data, N=371,082, R²=0.94) and Ziacik (2023, EU listings, N=474,124).
+   The adjustment refuses to extrapolate beyond those studies' data range.
+
+Every report states how many prices were used, which were discarded as
+outliers, and how much weight the result deserves.
+
 ## How it works
 
 Facebook serves **Open Graph meta tags** in every public listing page for social sharing previews. This tool extracts:

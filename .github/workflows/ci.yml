@@ -29,7 +29,10 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: Core tests (stdlib only)
-        run: python tests/test_analyzer.py
+        run: |
+          python tests/test_analyzer.py
+          python tests/test_market_stats.py
+          python tests/test_sanitize.py
 
       - name: Install package with MCP extra
         if: matrix.python-version != '3.9'

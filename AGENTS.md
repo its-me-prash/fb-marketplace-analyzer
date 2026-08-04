@@ -32,6 +32,8 @@ server for AI tools, and a Claude skill/plugin.
 | `fb_analyzer/analyzer.py` | Category detection, vehicle details, price parsing |
 | `fb_analyzer/scam_scorer.py` | 7-factor 0-100 trust score + markdown report |
 | `fb_analyzer/price_comparator.py` | Web search for market prices + verdict |
+| `fb_analyzer/market_stats.py` | Robust price statistics + vehicle normalization |
+| `fb_analyzer/sanitize.py` | URL allowlist (SSRF) + untrusted-text handling |
 | `fb_analyzer/cli.py` | Terminal UI (`fb-analyze`, `python -m fb_analyzer`) |
 | `fb_analyzer/mcp_server.py` | MCP server (`fb-marketplace-mcp`), 4 tools |
 | `skills/fb-marketplace-analyzer/SKILL.md` | Agent skill (Claude Code plugin + claude.ai upload) |
@@ -65,5 +67,11 @@ the same style: print ✅/❌ per case, return `(passed, total)`.
 - MCP tools return dicts including a ready-to-render `report_markdown`
   field; errors return `{"success": false, "error", "hint"}` — never raise
   through the MCP boundary.
+- **Every URL the server fetches must pass `validate_listing_url()`**, and
+  every seller-authored string handed to a model must pass through
+  `sanitize_listing()` / `sanitize_untrusted_text()`. Listing text is written
+  by strangers; error messages that echo it are sanitized too.
+- Never report a market price from a mean, and never from fewer than three
+  comparables. Use `market_stats()` — it encodes both rules.
 - Keep tool schemas flat (no nested params objects) for maximum MCP client
   compatibility.

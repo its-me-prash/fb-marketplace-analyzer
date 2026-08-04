@@ -4,6 +4,30 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+- **Market prices are no longer averaged.** The old arithmetic mean over
+  scraped prices was dominated by typos and unrelated hits — on a test sample
+  it landed 64% off. Prices are now filtered for outliers in log space via the
+  modified z-score (median/MAD, threshold 3.5) and reported as a median, with
+  the geometric mean as a cross-check. Below three comparables no price
+  verdict is issued at all; results carry a `reliable`/`provisional` rating
+  and disclose which prices were discarded.
+- Vehicle comparables are normalized to the subject's mileage and age using
+  published European hedonic coefficients (≈ −7.3%/year, ≈ −0.28%/1,000 km),
+  refusing to extrapolate beyond the source studies' data range.
+
+### Security
+- **URL allowlist for the MCP server.** It previously fetched any URL handed
+  to it, so a prompt could point it at cloud metadata endpoints or internal
+  services. Only Facebook Marketplace listing and share URLs are accepted now;
+  credential-disguised hosts, explicit ports and non-HTTPS schemes are refused.
+- **Untrusted-content handling.** Listing text is written by strangers and fed
+  to a language model. Instruction-shaped markup is now defanged, field length
+  is capped, results carry an explicit `content_warning`, and error messages
+  that echo scraped text are sanitized too.
+
 ## [2.0.0] — 2026-08-04
 
 The AI-tools release: the analyzer now plugs into basically everything.
