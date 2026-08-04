@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    name: Python ${{ matrix.python-version }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python-version: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
+        include:
+          - os: windows-latest
+            python-version: "3.12"
+          - os: macos-latest
+            python-version: "3.12"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Core tests (stdlib only)
+        run: python tests/test_analyzer.py
+
+      - name: Install package with MCP extra
+        if: matrix.python-version != '3.9'
+        run: pip install -e ".[mcp]"
+
+      - name: Install package (core only, 3.9)
+        if: matrix.python-version == '3.9'
+        run: pip install -e .
+
+      - name: MCP server tests
+        run: python tests/test_mcp_server.py
+
+      - name: CLI entry point
+        run: fb-analyze --help
+
+      - name: Skill packaging
+        run: python scripts/package_skill.py

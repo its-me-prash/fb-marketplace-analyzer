@@ -1,0 +1,40 @@
+# fb-marketplace-analyzer
+
+> Analyze Facebook Marketplace listings without login or API keys: 0-100 scam
+> score across 7 weighted factors, market price comparison, vehicle deep
+> analysis (year, km, PS, TÜV), and image extraction. Zero-dependency Python
+> CLI + library, MCP server for AI tools (Claude, Cursor, Windsurf, VS Code,
+> Codex CLI, Gemini CLI, ...), and a Claude skill/plugin.
+
+Key facts:
+- Scrapes only PUBLIC listings via the Open Graph meta tags and embedded JSON
+  Facebook serves for link previews — no login, no cookies, no API keys.
+- Scam score factors: image quality (20), description (20), price
+  plausibility (15), contact/payment red flags (15), urgency/pressure (10),
+  seller profile (10), category checks (10). 70+ = looks good, below 30 =
+  likely scam.
+- Supported URLs: facebook.com/marketplace/item/..., facebook.com/share/...,
+  m.facebook.com links.
+- Categories: vehicles (deep analysis), electronics, furniture, real estate,
+  general.
+- MCP tools: fb_analyze_listing (full pipeline), fb_scrape_listing (raw
+  data), fb_score_listing (offline scoring of pasted listings),
+  fb_compare_prices (standalone market price check).
+- Install: `pip install git+https://github.com/its-me-prash/fb-marketplace-analyzer.git`
+  (add `[mcp]` extra for the MCP server; core needs only Python 3.8+).
+- MCP server command: `fb-marketplace-mcp` (stdio transport).
+- Claude Code plugin: `/plugin marketplace add its-me-prash/fb-marketplace-analyzer`
+
+## Docs
+
+- [README](https://github.com/its-me-prash/fb-marketplace-analyzer/blob/main/README.md): full documentation — installation, CLI usage, MCP client setup for every AI tool, scam score methodology, FAQ
+- [CHANGELOG](https://github.com/its-me-prash/fb-marketplace-analyzer/blob/main/CHANGELOG.md): release history
+- [AGENTS.md](https://github.com/its-me-prash/fb-marketplace-analyzer/blob/main/AGENTS.md): architecture map and rules for AI coding agents
+- [Skill](https://github.com/its-me-prash/fb-marketplace-analyzer/blob/main/skills/fb-marketplace-analyzer/SKILL.md): agent skill with the full analysis workflow
+
+## Source
+
+- [scraper.py](https://github.com/its-me-prash/fb-marketplace-analyzer/blob/main/fb_analyzer/scraper.py): OG-tag/JSON scraping + image download
+- [scam_scorer.py](https://github.com/its-me-prash/fb-marketplace-analyzer/blob/main/fb_analyzer/scam_scorer.py): 7-factor trust score
+- [price_comparator.py](https://github.com/its-me-prash/fb-marketplace-analyzer/blob/main/fb_analyzer/price_comparator.py): market price search
+- [mcp_server.py](https://github.com/its-me-prash/fb-marketplace-analyzer/blob/main/fb_analyzer/mcp_server.py): MCP server (4 tools)

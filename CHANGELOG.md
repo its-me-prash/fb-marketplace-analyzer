@@ -1,0 +1,62 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/).
+
+## [2.0.0] — 2026-08-04
+
+The AI-tools release: the analyzer now plugs into basically everything.
+
+### Added
+- **MCP server** (`fb-marketplace-mcp` / `python -m fb_analyzer.mcp_server`)
+  with four tools: `fb_analyze_listing` (full pipeline),
+  `fb_scrape_listing` (raw data), `fb_score_listing` (offline scoring of
+  pasted listings) and `fb_compare_prices` (standalone market price check).
+  Works with Claude Code, Claude Desktop, Cursor, Windsurf, VS Code, Zed,
+  Codex CLI, Gemini CLI and any other MCP client. Compatible with MCP
+  Python SDK 1.x and 2.x. Install via the new `[mcp]` extra.
+- **Claude Code plugin**: the repo is now installable directly —
+  `/plugin marketplace add its-me-prash/fb-marketplace-analyzer` — bundling
+  the skill and the MCP server (`.claude-plugin/`, `.mcp.json`).
+- **Portable agent skill** under `skills/fb-marketplace-analyzer/` plus
+  `scripts/package_skill.py`, which builds a self-contained zip for
+  claude.ai skill uploads.
+- `AGENTS.md` (architecture map + rules for coding agents), `llms.txt`,
+  this changelog, and a CI workflow running the test suite on
+  Python 3.8–3.14.
+- MCP server smoke tests (`tests/test_mcp_server.py`, auto-skip when `mcp`
+  is not installed).
+
+### Changed
+- Modern packaging: `pyproject.toml` replaces `setup.py`; new console script
+  `fb-marketplace-mcp` next to `fb-analyze`.
+- All output paths are now portable (system temp dir instead of hardcoded
+  `/tmp`) — the tool now works on Windows out of the box.
+- CLI output no longer crashes on legacy Windows console codepages.
+- `scrape()` gained `download_images=`/`save_html=` switches and returns
+  `raw_html_path`; `--no-images` now actually skips the download instead of
+  downloading to a default directory.
+
+### Removed
+- Duplicated package copy under `claude-skill/` — the skill now uses the
+  main `fb_analyzer` package directly.
+
+## [1.0.0] — 2026-08-02
+
+### Added
+- Initial release: zero-dependency Facebook Marketplace listing analyzer.
+- Scraper for public listings (Open Graph tags, JSON-LD, embedded JSON,
+  CDN image URLs) with image download.
+- Category detection (vehicle, electronics, furniture, real estate,
+  general) and vehicle detail extraction (year, mileage, PS/kW, fuel,
+  transmission, TÜV, color).
+- 7-factor scam/trust score (0-100) with red-flag detection for payment
+  scams, pressure tactics and thin seller profiles.
+- Market price comparison via web search (autoscout24, mobile.de, idealo,
+  kleinanzeigen, ...) with verdict.
+- CLI (`fb-analyze`, `python -m fb_analyzer`) with JSON export, plus a
+  Claude skill.
+
+[2.0.0]: https://github.com/its-me-prash/fb-marketplace-analyzer/releases/tag/v2.0.0
+[1.0.0]: https://github.com/its-me-prash/fb-marketplace-analyzer/releases/tag/v1.0.0
