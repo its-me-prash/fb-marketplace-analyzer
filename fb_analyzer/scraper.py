@@ -13,9 +13,15 @@ import ssl
 import gzip
 import io
 import os
+import tempfile
 import urllib.request
 import urllib.error
 from http.cookiejar import CookieJar
+
+
+def default_image_dir():
+    """Writable default directory for downloaded listing images (portable)."""
+    return os.path.join(tempfile.gettempdir(), "fb_images")
 
 
 def create_opener():
@@ -297,7 +303,7 @@ def build_listing(og_tags, json_ld, embedded, images, url):
 
 # ── Image downloader ──────────────────────────────────────
 
-def download_images(image_urls, output_dir, max_images=15):
+def download_listing_images(image_urls, output_dir, max_images=15):
     os.makedirs(output_dir, exist_ok=True)
     opener = create_opener()
     downloaded = []
@@ -330,10 +336,17 @@ def download_images(image_urls, output_dir, max_images=15):
     return downloaded
 
 
+# Backwards-compatible alias (pre-2.0 name)
+download_images = download_listing_images
+
+
 # ── Main entry ─────────────────────────────────────────────
 
-def scrape(url, output_dir="/tmp/fb_images", save_html=True):
+def scrape(url, output_dir=None, save_html=False, download_images=True):
     """Scrape a Facebook Marketplace listing. Returns dict with listing data."""
+    if output_dir is None:
+        output_dir = default_image_dir()
+
     opener = create_opener()
     result = fetch_url(url, opener)
 
@@ -343,8 +356,11 @@ def scrape(url, output_dir="/tmp/fb_images", save_html=True):
     html_content = result["html"]
     final_url = result["url"]
 
+    raw_html_path = None
     if save_html:
-        with open("/tmp/fb_raw.html", "w", encoding="utf-8") as f:
+        os.makedirs(output_dir, exist_ok=True)
+        raw_html_path = os.path.join(output_dir, "fb_raw.html")
+        with open(raw_html_path, "w", encoding="utf-8") as f:
             f.write(html_content)
 
     og_tags = extract_og_tags(html_content)
@@ -354,15 +370,14 @@ def scrape(url, output_dir="/tmp/fb_images", save_html=True):
     listing = build_listing(og_tags, json_ld, embedded, all_images, final_url)
 
     # Download images
-    downloaded = []
-    if all_images:
-        downloaded = download_images(all_images, output_dir)
-        listing["downloaded_images"] = downloaded
+    if all_images and download_images:
+        listing["downloaded_images"] = download_listing_images(all_images, output_dir)
 
     return {
         "success": True,
         "url": url,
         "final_url": final_url,
+        "raw_html_path": raw_html_path,
         "listing": listing,
         "og_tags": og_tags,
         "json_ld": json_ld,

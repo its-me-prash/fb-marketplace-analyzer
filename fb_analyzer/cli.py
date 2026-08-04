@@ -16,7 +16,7 @@ import argparse
 # Add parent dir to path for direct execution
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from fb_analyzer.scraper import scrape
+from fb_analyzer.scraper import scrape, default_image_dir
 from fb_analyzer.analyzer import analyze
 from fb_analyzer.scam_scorer import calculate_scam_score, format_scam_report
 from fb_analyzer.price_comparator import compare_prices, format_price_report
@@ -36,6 +36,14 @@ def print_section(title):
 
 
 def main():
+    # Windows consoles may default to a legacy codepage that cannot print
+    # the box-drawing chars and emojis used in the report.
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
+
     parser = argparse.ArgumentParser(
         description="Analyze Facebook Marketplace listings — scam detection, price comparison, image extraction.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -49,11 +57,11 @@ Examples:
     )
     parser.add_argument("url", help="Facebook Marketplace URL (item, share, or mobile link)")
     parser.add_argument("--output", "-o", help="Save full report as JSON to file")
-    parser.add_argument("--image-dir", default="/tmp/fb_images", help="Directory for downloaded images (default: /tmp/fb_images)")
+    parser.add_argument("--image-dir", default=None, help="Directory for downloaded images (default: <system temp>/fb_images)")
     parser.add_argument("--no-images", action="store_true", help="Skip image download")
     parser.add_argument("--no-price-check", action="store_true", help="Skip market price comparison")
     parser.add_argument("--json", action="store_true", help="Output as JSON only (no formatting)")
-    parser.add_argument("--raw-html", action="store_true", help="Save raw HTML to /tmp/fb_raw.html")
+    parser.add_argument("--raw-html", action="store_true", help="Save raw listing HTML next to the images (debugging)")
 
     args = parser.parse_args()
     url = args.url.strip()
@@ -66,8 +74,13 @@ Examples:
         print(f"\n🔗 URL: {url}")
         print("⏳ Lade Listing...")
 
-    img_dir = args.image_dir if not args.no_images else None
-    scrape_result = scrape(url, output_dir=img_dir or "/tmp/fb_images", save_html=args.raw_html)
+    img_dir = args.image_dir or default_image_dir()
+    scrape_result = scrape(
+        url,
+        output_dir=img_dir,
+        save_html=args.raw_html,
+        download_images=not args.no_images,
+    )
 
     if not scrape_result.get("success"):
         error = scrape_result.get("error", "Unknown error")
@@ -163,6 +176,9 @@ Examples:
         print_section(f"📸 BILDER ({len(listing['downloaded_images'])} heruntergeladen)")
         for img in listing["downloaded_images"]:
             print(f"  → {img}")
+
+    if not args.json and args.raw_html and scrape_result.get("raw_html_path"):
+        print(f"\n💾 Raw HTML: {scrape_result['raw_html_path']}")
 
     # ── Step 6: Recommendations ──
     if not args.json:

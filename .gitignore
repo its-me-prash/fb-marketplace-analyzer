@@ -10,7 +10,9 @@ build/
 venv/
 env/
 .env
+mcp-venv/
 /tmp/
+fb_images/
 fb_raw.html
 fb_listing_data.json
 fb_marketplace_results.json

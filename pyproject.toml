@@ -1,0 +1,63 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fb-marketplace-analyzer"
+version = "2.0.0"
+description = "Analyze Facebook Marketplace listings: scam detection, market price comparison, vehicle deep analysis, image extraction. Zero-dependency CLI + MCP server for AI tools."
+readme = "README.md"
+requires-python = ">=3.8"
+license = { text = "MIT" }
+authors = [{ name = "Prash (its-me-prash)" }]
+keywords = [
+    "facebook-marketplace",
+    "marketplace",
+    "scam-detection",
+    "fraud-detection",
+    "price-comparison",
+    "scraper",
+    "used-cars",
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "claude",
+    "claude-skill",
+    "claude-plugin",
+    "ai-tools",
+    "llm",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Internet :: WWW/HTTP",
+    "Topic :: Utilities",
+]
+
+[project.optional-dependencies]
+mcp = ["mcp>=1.2.0; python_version >= '3.10'"]
+
+[project.urls]
+Homepage = "https://github.com/its-me-prash/fb-marketplace-analyzer"
+Repository = "https://github.com/its-me-prash/fb-marketplace-analyzer"
+Issues = "https://github.com/its-me-prash/fb-marketplace-analyzer/issues"
+Changelog = "https://github.com/its-me-prash/fb-marketplace-analyzer/blob/main/CHANGELOG.md"
+
+[project.scripts]
+fb-analyze = "fb_analyzer.cli:main"
+fb-marketplace-mcp = "fb_analyzer.mcp_server:main"
+
+[tool.setuptools]
+packages = ["fb_analyzer"]

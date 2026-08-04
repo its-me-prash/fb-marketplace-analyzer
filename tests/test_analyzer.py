@@ -7,6 +7,12 @@ import json
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+# Legacy Windows console codepages cannot print the emojis in the output.
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+except (AttributeError, ValueError):
+    pass
+
 from fb_analyzer.analyzer import analyze, parse_price, detect_category, extract_vehicle_details
 from fb_analyzer.scam_scorer import calculate_scam_score
 from fb_analyzer.scraper import extract_og_tags, extract_all_images, build_listing
