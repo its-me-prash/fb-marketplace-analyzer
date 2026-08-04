@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.1.0] — 2026-08-05
 
 ### Changed
 - **Market prices are no longer averaged.** The old arithmetic mean over
@@ -27,6 +27,16 @@ All notable changes to this project are documented here. The format follows
   to a language model. Instruction-shaped markup is now defanged, field length
   is capped, results carry an explicit `content_warning`, and error messages
   that echo scraped text are sanitized too.
+
+### Upgrade notes
+- `price_comparison["market_avg"]` still exists but now carries the **median**,
+  not the arithmetic mean. Code that relied on the old averaging behaviour will
+  get different (better) numbers.
+- When fewer than three comparable prices are found, the `market_*` keys are
+  now absent and no verdict is issued. Guard on
+  `price_comparison["confidence"] != "insufficient"` before reading them.
+- The MCP server now rejects URLs outside the Facebook Marketplace allowlist.
+  Callers that passed arbitrary URLs will receive `success: false`.
 
 ## [2.0.0] — 2026-08-04
 
@@ -82,5 +92,6 @@ The AI-tools release: the analyzer now plugs into basically everything.
 - CLI (`fb-analyze`, `python -m fb_analyzer`) with JSON export, plus a
   Claude skill.
 
+[2.1.0]: https://github.com/its-me-prash/fb-marketplace-analyzer/releases/tag/v2.1.0
 [2.0.0]: https://github.com/its-me-prash/fb-marketplace-analyzer/releases/tag/v2.0.0
 [1.0.0]: https://github.com/its-me-prash/fb-marketplace-analyzer/releases/tag/v1.0.0

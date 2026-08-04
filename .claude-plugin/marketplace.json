@@ -9,7 +9,7 @@
       "name": "fb-marketplace-analyzer",
       "source": "./",
       "description": "Analyze Facebook Marketplace listings: 0-100 scam score, market price comparison, vehicle deep analysis and image download. Skill + MCP server, no API keys, no login.",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "author": {
         "name": "Prash",
         "url": "https://github.com/its-me-prash"
