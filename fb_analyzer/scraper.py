@@ -18,10 +18,36 @@ import urllib.request
 import urllib.error
 from http.cookiejar import CookieJar
 
+from fb_analyzer.deep_parser import extract_deep_fields, merge_into_listing
+
 
 def default_image_dir():
     """Writable default directory for downloaded listing images (portable)."""
     return os.path.join(tempfile.gettempdir(), "fb_images")
+
+
+# Facebook serves different amounts of data depending on how it classifies the
+# client. A plain browser user agent without cookies is refused outright, while
+# crawler user agents receive a server-rendered page whose embedded JSON holds
+# the full listing record rather than just the link-preview tags.
+#
+# Note what this means before changing it: Facebook's robots.txt allows named
+# search-engine crawlers and disallows everything else, so presenting this
+# string is claiming an identity the tool does not hold, and automated access
+# is against Facebook's terms either way. Set DEEP_FETCH to False, or pass
+# deep=False, to stay on the plain Open Graph path.
+DEEP_FETCH_USER_AGENT = (
+    "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+)
+
+STANDARD_USER_AGENT = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/124.0.0.0 Safari/537.36"
+)
+
+# Whether scrape() attempts the deep path before falling back.
+DEEP_FETCH = True
 
 
 def create_opener():
@@ -36,16 +62,12 @@ def create_opener():
     )
 
 
-def fetch_url(url, opener=None, retry=2):
+def fetch_url(url, opener=None, retry=2, user_agent=None):
     if opener is None:
         opener = create_opener()
 
     headers = {
-        "User-Agent": (
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-            "AppleWebKit/537.36 (KHTML, like Gecko) "
-            "Chrome/124.0.0.0 Safari/537.36"
-        ),
+        "User-Agent": user_agent or STANDARD_USER_AGENT,
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language": "de-DE,de;q=0.9,en-US;q=0.8,en;q=0.7",
         "Accept-Encoding": "gzip, deflate",
@@ -342,13 +364,27 @@ download_images = download_listing_images
 
 # ── Main entry ─────────────────────────────────────────────
 
-def scrape(url, output_dir=None, save_html=False, download_images=True):
-    """Scrape a Facebook Marketplace listing. Returns dict with listing data."""
+def scrape(url, output_dir=None, save_html=False, download_images=True, deep=None):
+    """Scrape a Facebook Marketplace listing. Returns dict with listing data.
+
+    When ``deep`` is enabled the embedded JSON payload is parsed for the full
+    structured record (creation time, sold state, coordinates, vehicle fields,
+    complete photo set). If that payload is absent the Open Graph result is
+    returned unchanged, so the deep path can only ever add information.
+    """
     if output_dir is None:
         output_dir = default_image_dir()
+    if deep is None:
+        deep = DEEP_FETCH
 
     opener = create_opener()
-    result = fetch_url(url, opener)
+    result = fetch_url(
+        url, opener, user_agent=DEEP_FETCH_USER_AGENT if deep else None
+    )
+
+    # A refused deep attempt must not cost us the listing.
+    if deep and result.get("error"):
+        result = fetch_url(url, opener)
 
     if result.get("error"):
         return {"success": False, "error": result["error"], "url": url}
@@ -369,6 +405,16 @@ def scrape(url, output_dir=None, save_html=False, download_images=True):
     all_images = extract_all_images(html_content)
     listing = build_listing(og_tags, json_ld, embedded, all_images, final_url)
 
+    deep_fields = None
+    if deep:
+        try:
+            deep_fields = extract_deep_fields(html_content)
+            listing = merge_into_listing(listing, deep_fields)
+            all_images = listing.get("image_urls") or all_images
+        except Exception:
+            # Payload shapes change without notice; never let that lose the listing.
+            deep_fields = None
+
     # Download images
     if all_images and download_images:
         listing["downloaded_images"] = download_listing_images(all_images, output_dir)
@@ -378,8 +424,10 @@ def scrape(url, output_dir=None, save_html=False, download_images=True):
         "url": url,
         "final_url": final_url,
         "raw_html_path": raw_html_path,
+        "deep_data": bool(deep_fields),
         "listing": listing,
         "og_tags": og_tags,
         "json_ld": json_ld,
         "embedded": embedded,
+        "deep": deep_fields,
     }

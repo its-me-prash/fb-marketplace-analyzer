@@ -98,10 +98,16 @@ def _listing_overview_md(analysis: Dict[str, Any]) -> str:
         ("Title", analysis.get("title") or "Unknown"),
         ("Price", price_str),
         ("Location", analysis.get("location") or "—"),
-        ("Seller", analysis.get("seller") or "—"),
+        ("Seller", analysis.get("seller") or "not disclosed"),
         ("Category", analysis.get("category") or "general"),
         ("Images", analysis.get("image_count", 0)),
     ]
+    if analysis.get("is_sold"):
+        rows.append(("Status", "**SOLD**"))
+    elif analysis.get("is_pending"):
+        rows.append(("Status", "Pending / sale in progress"))
+    if analysis.get("listing_age_days") is not None:
+        rows.append(("Listed for", f"{analysis['listing_age_days']} days"))
     lines.append("| | |")
     lines.append("|---|---|")
     for label, value in rows:

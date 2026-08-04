@@ -3,6 +3,7 @@ Listing analyzer — category detection, vehicle detail extraction, price parsin
 """
 
 import re
+import time
 
 
 def detect_category(listing):
@@ -48,6 +49,69 @@ def detect_category(listing):
         return "real_estate"
 
     return "general"
+
+
+_TRANSMISSION_MAP = {
+    "AUTOMATIC": "Automatic",
+    "MANUAL": "Manual",
+    "CVT": "Automatic",
+    "DUAL_CLUTCH": "Automatic",
+}
+
+_FUEL_MAP = {
+    "DIESEL": "Diesel",
+    "GASOLINE": "Petrol",
+    "PETROL": "Petrol",
+    "HYBRID": "Hybrid",
+    "PLUG_IN_HYBRID": "Plug-in Hybrid",
+    "ELECTRIC": "Electric",
+    "LPG": "LPG",
+    "CNG": "CNG",
+    "FLEX": "Flex-Fuel",
+}
+
+
+def _details_from_structured(vehicle):
+    """Map Facebook's structured vehicle fields onto our detail keys.
+
+    These come from the seller's dropdown selections rather than free text, so
+    they are preferred over anything parsed out of the description.
+    """
+    details = {}
+    if not isinstance(vehicle, dict):
+        return details
+
+    odometer = vehicle.get("odometer_value")
+    if odometer is not None:
+        try:
+            value = int(odometer)
+            if str(vehicle.get("odometer_unit") or "").upper().startswith("MILE"):
+                value = int(value * 1.609344)
+            details["mileage_km"] = value
+        except (TypeError, ValueError):
+            pass
+
+    transmission = str(vehicle.get("transmission_raw") or "").upper()
+    if transmission in _TRANSMISSION_MAP:
+        details["transmission"] = _TRANSMISSION_MAP[transmission]
+
+    fuel = str(vehicle.get("fuel_type_raw") or "").upper()
+    if fuel in _FUEL_MAP:
+        details["fuel_type"] = _FUEL_MAP[fuel]
+
+    for source, target in (
+        ("make", "make"),
+        ("model", "model"),
+        ("trim", "trim"),
+        ("exterior_color", "color"),
+        ("number_of_owners", "number_of_owners"),
+        ("seller_type", "seller_type"),
+        ("title_status", "title_status"),
+    ):
+        if vehicle.get(source):
+            details[target] = vehicle[source]
+
+    return details
 
 
 def extract_vehicle_details(listing):
@@ -126,6 +190,9 @@ def extract_vehicle_details(listing):
             details["color"] = en
             break
 
+    # Structured fields from the listing payload override the text guesses.
+    details.update(_details_from_structured(listing.get("vehicle")))
+
     return details
 
 
@@ -195,7 +262,7 @@ def analyze(listing):
 
     vehicle_details = extract_vehicle_details(listing) if category == "vehicle" else {}
 
-    return {
+    result = {
         "title": listing.get("title") or "Unknown",
         "category": category,
         "price": price_num,
@@ -210,3 +277,24 @@ def analyze(listing):
         "vehicle_details": vehicle_details,
         "url": listing.get("url") or "",
     }
+
+    # Availability and listing age, when the payload carried them.
+    if listing.get("is_sold") is not None:
+        result["is_sold"] = listing["is_sold"]
+    if listing.get("is_pending") is not None:
+        result["is_pending"] = listing["is_pending"]
+
+    created = listing.get("creation_time")
+    if created:
+        try:
+            age_days = int((time.time() - int(created)) / 86400)
+            if age_days >= 0:
+                result["listing_age_days"] = age_days
+        except (TypeError, ValueError):
+            pass
+
+    for key in ("postal_code", "latitude", "longitude", "condition"):
+        if listing.get(key) is not None:
+            result[key] = listing[key]
+
+    return result

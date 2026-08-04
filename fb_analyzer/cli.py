@@ -109,6 +109,14 @@ Examples:
         print(f"  Kategorie: {analysis['category']}")
         print(f"  Bilder:   {analysis['image_count']}")
 
+        if analysis.get("is_sold"):
+            print("  Status:   ⛔ VERKAUFT")
+        elif analysis.get("is_pending"):
+            print("  Status:   ⏳ Reserviert / Verkauf läuft")
+        if analysis.get("listing_age_days") is not None:
+            days = analysis["listing_age_days"]
+            print(f"  Online seit: {days} Tag(en)" + (" — Ladenhüter?" if days > 60 else ""))
+
         if analysis["vehicle_details"]:
             vd = analysis["vehicle_details"]
             print_section("🚗 FAHRZEUG-DETAILS")
