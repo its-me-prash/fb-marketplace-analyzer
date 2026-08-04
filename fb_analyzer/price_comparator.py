@@ -14,6 +14,8 @@ import ssl
 import gzip
 import io
 
+from fb_analyzer.market_stats import market_stats
+
 
 def _fetch(url, timeout=15):
     """Simple HTTP GET."""
@@ -197,58 +199,68 @@ def compare_prices(analysis):
         ])
     ]
 
-    # Calculate market statistics
+    # Calculate market statistics — outlier-filtered, median-based
+    stats = market_stats(all_prices)
+
     comparison = {
         "query_used": query,
         "prices_found": sorted(all_prices),
         "price_count": len(all_prices),
         "relevant_sources": relevant_sources[:5],
         "all_sources": unique_results[:10],
+        "stats": stats,
+        "confidence": stats["confidence"],
+        "outliers_removed": stats["outliers_removed"],
     }
 
-    if all_prices:
-        comparison["market_min"] = min(all_prices)
-        comparison["market_max"] = max(all_prices)
-        comparison["market_avg"] = round(sum(all_prices) / len(all_prices))
-        comparison["market_median"] = sorted(all_prices)[len(all_prices) // 2]
+    if stats["confidence"] != "insufficient":
+        comparison["market_min"] = stats["range_min"]
+        comparison["market_max"] = stats["range_max"]
+        comparison["market_median"] = stats["median"]
+        comparison["market_p25"] = stats["p25"]
+        comparison["market_p75"] = stats["p75"]
+        # Kept for backwards compatibility — the median is the estimator now.
+        comparison["market_avg"] = stats["median"]
 
     # Compare with listing price
-    if listing_price and all_prices:
-        avg = comparison["market_avg"]
-        diff_pct = round(((listing_price - avg) / avg) * 100, 1)
+    if listing_price and stats["confidence"] != "insufficient":
+        reference = stats["median"]
+        diff_pct = round(((listing_price - reference) / reference) * 100, 1)
         comparison["listing_price"] = listing_price
+        comparison["reference_price"] = reference
         comparison["diff_percent"] = diff_pct
+
+        caveat = "" if stats["confidence"] == "reliable" else f" ({stats['note']})"
 
         if diff_pct < -30:
             comparison["verdict"] = "🔴 Deutlich unter Markt — Scam-Risiko oder Schnäppchen?"
             comparison["verdict_detail"] = (
-                f"Preis ist {abs(diff_pct):.0f}% unter dem Marktdurchschnitt. "
-                f"Entweder ein echtes Schnäppchen oder ein Warnsignal."
+                f"Preis ist {abs(diff_pct):.0f}% unter dem Marktmedian. "
+                f"Entweder ein echtes Schnäppchen oder ein Warnsignal.{caveat}"
             )
         elif diff_pct < -15:
             comparison["verdict"] = "🟡 Unter Marktwert — guter Deal möglich"
             comparison["verdict_detail"] = (
-                f"Preis liegt {abs(diff_pct):.0f}% unter dem Durchschnitt. "
-                f"Verhandlungsspielraum prüfen."
+                f"Preis liegt {abs(diff_pct):.0f}% unter dem Median. "
+                f"Verhandlungsspielraum prüfen.{caveat}"
             )
         elif diff_pct < 10:
             comparison["verdict"] = "🟢 Marktgerecht"
-            comparison["verdict_detail"] = "Preis liegt im normalen Marktbereich."
+            comparison["verdict_detail"] = f"Preis liegt im normalen Marktbereich.{caveat}"
         elif diff_pct < 25:
             comparison["verdict"] = "🟡 Leicht über Markt"
             comparison["verdict_detail"] = (
-                f"Preis ist {diff_pct:.0f}% über dem Durchschnitt. "
-                f"Verhandeln empfohlen."
+                f"Preis ist {diff_pct:.0f}% über dem Median. Verhandeln empfohlen.{caveat}"
             )
         else:
             comparison["verdict"] = "🔴 Deutlich über Markt — überteuert"
             comparison["verdict_detail"] = (
-                f"Preis ist {diff_pct:.0f}% über dem Marktdurchschnitt."
+                f"Preis ist {diff_pct:.0f}% über dem Marktmedian.{caveat}"
             )
     elif listing_price:
         comparison["listing_price"] = listing_price
-        comparison["verdict"] = "⚪ Kein Marktvergleich möglich"
-        comparison["verdict_detail"] = "Keine Vergleichspreise gefunden."
+        comparison["verdict"] = "⚪ Kein belastbarer Marktvergleich"
+        comparison["verdict_detail"] = stats["note"] or "Keine Vergleichspreise gefunden."
     else:
         comparison["verdict"] = "⚪ Kein Preis angegeben"
         comparison["verdict_detail"] = "Listing hat keinen Preis — VB/Verhandlungsbasis."
@@ -264,17 +276,33 @@ def format_price_report(comparison):
     lines.append(f"**Suchbegriff:** {comparison['query_used']}")
     lines.append("")
 
-    if comparison.get("prices_found"):
-        lines.append(f"| Kennzahl | Wert |")
-        lines.append(f"|----------|------|")
+    stats = comparison.get("stats") or {}
+
+    if comparison.get("market_median") is not None:
+        lines.append("| Kennzahl | Wert |")
+        lines.append("|----------|------|")
         if comparison.get("listing_price"):
             lines.append(f"| Angebotspreis | **{comparison['listing_price']:,.0f} €** |")
-        lines.append(f"| Markt-Durchschnitt | {comparison['market_avg']:,.0f} € |")
         lines.append(f"| Markt-Median | {comparison['market_median']:,.0f} € |")
-        lines.append(f"| Markt-Spanne | {comparison['market_min']:,.0f} – {comparison['market_max']:,.0f} € |")
-        lines.append(f"| Vergleichspreise gefunden | {comparison['price_count']} |")
+        if comparison.get("market_p25") and comparison.get("market_p75"):
+            lines.append(
+                f"| Mittleres Feld (25–75%) | {comparison['market_p25']:,.0f} – "
+                f"{comparison['market_p75']:,.0f} € |"
+            )
+        lines.append(
+            f"| Markt-Spanne | {comparison['market_min']:,.0f} – "
+            f"{comparison['market_max']:,.0f} € |"
+        )
+        lines.append(
+            f"| Ausgewertet | {stats.get('used_count', 0)} von "
+            f"{stats.get('sample_size', 0)} Preisen |"
+        )
+        if comparison.get("outliers_removed"):
+            removed = ", ".join(f"{p:,.0f}" for p in comparison["outliers_removed"][:5])
+            lines.append(f"| Ausreisser entfernt | {removed} |")
         if comparison.get("diff_percent") is not None:
-            lines.append(f"| Abweichung | {comparison['diff_percent']:+.1f}% |")
+            lines.append(f"| Abweichung vom Median | {comparison['diff_percent']:+.1f}% |")
+        lines.append(f"| Aussagekraft | {comparison.get('confidence', 'unbekannt')} |")
         lines.append("")
 
     lines.append(f"**Bewertung:** {comparison['verdict']}")
