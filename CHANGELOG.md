@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.2.1] — 2026-12-28
 
 ### Security
 - **HTTPS requests now verify certificates.** The scraper and the price
@@ -12,6 +12,13 @@ All notable changes to this project are documented here. The format follows
   could read or alter the traffic. If requests now fail with
   `CERTIFICATE_VERIFY_FAILED` on a python.org build for macOS, run
   `Install Certificates.command` from the Python folder once.
+
+### Fixed
+- **A login wall is no longer scored as a listing.** When Facebook answered
+  with its login page, `scrape()` returned `success: true` with an empty
+  listing, and that got a trust score (44 in a live check). It now returns
+  `success: false` with a clear error. Pages without any listing data are
+  handled the same way.
 
 ## [2.2.0] — 2026-08-05
 
@@ -133,6 +140,7 @@ The AI-tools release: the analyzer now plugs into basically everything.
 - CLI (`fb-analyze`, `python -m fb_analyzer`) with JSON export, plus a
   Claude skill.
 
+[2.2.1]: https://github.com/its-me-prash/fb-marketplace-analyzer/releases/tag/v2.2.1
 [2.2.0]: https://github.com/its-me-prash/fb-marketplace-analyzer/releases/tag/v2.2.0
 [2.1.0]: https://github.com/its-me-prash/fb-marketplace-analyzer/releases/tag/v2.1.0
 [2.0.0]: https://github.com/its-me-prash/fb-marketplace-analyzer/releases/tag/v2.0.0

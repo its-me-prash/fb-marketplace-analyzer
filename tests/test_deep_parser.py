@@ -18,6 +18,7 @@ try:
 except (AttributeError, ValueError):
     pass
 
+from fb_analyzer import scraper
 from fb_analyzer.deep_parser import (
     extract_deep_fields,
     find_listing_object,
@@ -193,6 +194,32 @@ def test_does_not_invent_seller():
     ), 1
 
 
+def test_scrape_reports_missing_listing():
+    """A login page or empty page is a failure, never an analyzable listing."""
+    item = "https://www.facebook.com/marketplace/item/1/"
+    login = "https://www.facebook.com/login/?next=x"
+    original = scraper.fetch_url
+
+    def run(html, final_url):
+        scraper.fetch_url = lambda *a, **k: {"html": html, "url": final_url, "status": 200}
+        try:
+            return scraper.scrape(item, download_images=False)
+        finally:
+            scraper.fetch_url = original
+
+    wall = run("<html><title>Facebook</title></html>", login)
+    empty = run("<html></html>", item)
+    real = run(_page(FULL_LISTING), item)
+    passed = 0
+    passed += _check("login wall is a failure",
+                     not wall["success"] and wall.get("error") == scraper.LOGIN_WALL_ERROR)
+    passed += _check("page without listing is a failure",
+                     not empty["success"] and empty.get("error") == scraper.NO_LISTING_ERROR)
+    passed += _check("real listing still succeeds",
+                     real["success"] and "Audi S7" in real["listing"]["title"])
+    return passed, 3
+
+
 if __name__ == "__main__":
     print("\n🧪 Deep Parser — Test Suite\n")
 
@@ -203,6 +230,7 @@ if __name__ == "__main__":
         ("Quiet degradation", test_degrades_quietly),
         ("Merge semantics", test_merge_only_adds),
         ("No fabrication", test_does_not_invent_seller),
+        ("Missing listing", test_scrape_reports_missing_listing),
     ]:
         print(f"── {name} ──")
         p, t = func()
