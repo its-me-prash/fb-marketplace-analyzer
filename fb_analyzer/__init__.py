@@ -8,7 +8,7 @@ AI tools like Claude, Cursor and other MCP clients:
 ``pip install fb-marketplace-analyzer[mcp]``
 """
 
-__version__ = "2.2.0"
+__version__ = "2.2.1"
 
 from fb_analyzer.analyzer import analyze
 from fb_analyzer.price_comparator import compare_prices

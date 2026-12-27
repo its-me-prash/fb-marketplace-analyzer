@@ -14,6 +14,7 @@ import gzip
 import io
 import os
 import tempfile
+import urllib.parse
 import urllib.request
 import urllib.error
 from http.cookiejar import CookieJar
@@ -360,6 +361,18 @@ def download_listing_images(image_urls, output_dir, max_images=15):
 download_images = download_listing_images
 
 
+LOGIN_WALL_ERROR = (
+    "Facebook requires a login for this listing (redirected to the login page)"
+)
+NO_LISTING_ERROR = "The page contained no listing data (removed, private or blocked)"
+
+
+def _is_login_wall(result):
+    """True when Facebook answered with its login or checkpoint page."""
+    path = urllib.parse.urlsplit(result.get("url") or "").path
+    return path.startswith(("/login", "/checkpoint"))
+
+
 # ── Main entry ─────────────────────────────────────────────
 
 def scrape(url, output_dir=None, save_html=False, download_images=True, deep=None):
@@ -381,11 +394,16 @@ def scrape(url, output_dir=None, save_html=False, download_images=True, deep=Non
     )
 
     # A refused deep attempt must not cost us the listing.
-    if deep and result.get("error"):
+    if deep and (result.get("error") or _is_login_wall(result)):
         result = fetch_url(url, opener)
 
     if result.get("error"):
         return {"success": False, "error": result["error"], "url": url}
+
+    # The login page arrives as HTTP 200. Without this check it would be
+    # analyzed as an empty listing and get a meaningless trust score.
+    if _is_login_wall(result):
+        return {"success": False, "error": LOGIN_WALL_ERROR, "url": url}
 
     html_content = result["html"]
     final_url = result["url"]
@@ -412,6 +430,13 @@ def scrape(url, output_dir=None, save_html=False, download_images=True, deep=Non
         except Exception:
             # Payload shapes change without notice; never let that lose the listing.
             deep_fields = None
+
+    if (
+        listing.get("title") in (None, "", "Unknown")
+        and listing.get("price") is None
+        and not listing.get("description")
+    ):
+        return {"success": False, "error": NO_LISTING_ERROR, "url": url}
 
     # Download images
     if all_images and download_images:
