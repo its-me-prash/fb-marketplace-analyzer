@@ -2,7 +2,10 @@
 """Tests for URL validation (SSRF) and untrusted-text handling (prompt injection)."""
 
 import os
+import re
+import ssl
 import sys
+import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -116,6 +119,29 @@ def test_listing_sanitized():
     return passed, 4
 
 
+def test_tls_verification():
+    from fb_analyzer.scraper import create_opener
+
+    handler = next(h for h in create_opener().handlers
+                   if isinstance(h, urllib.request.HTTPSHandler))
+    unsafe = re.compile(r"CERT_NONE|check_hostname\s*=\s*False|verify\s*=\s*False"
+                        r"|_create_unverified_context")
+    package = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                           "fb_analyzer")
+    hits = []
+    for name in sorted(os.listdir(package)):
+        if name.endswith(".py"):
+            with open(os.path.join(package, name), encoding="utf-8") as f:
+                if unsafe.search(f.read()):
+                    hits.append(name)
+    passed = 0
+    passed += _check("scraper verifies certificates",
+                     handler._context.verify_mode == ssl.CERT_REQUIRED
+                     and handler._context.check_hostname)
+    passed += _check("no module disables verification", not hits, ", ".join(hits))
+    return passed, 2
+
+
 if __name__ == "__main__":
     print("\n🧪 Sanitize — Test Suite\n")
 
@@ -126,6 +152,7 @@ if __name__ == "__main__":
         ("Prompt-injection defanging", test_defangs_injection),
         ("Length capping", test_length_cap),
         ("Listing sanitization", test_listing_sanitized),
+        ("TLS certificate verification", test_tls_verification),
     ]:
         print(f"── {name} ──")
         p, t = func()
