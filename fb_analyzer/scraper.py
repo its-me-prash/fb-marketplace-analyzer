@@ -52,8 +52,6 @@ DEEP_FETCH = True
 
 def create_opener():
     ctx = ssl.create_default_context()
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE
     cookie_jar = CookieJar()
     return urllib.request.build_opener(
         urllib.request.HTTPCookieProcessor(cookie_jar),

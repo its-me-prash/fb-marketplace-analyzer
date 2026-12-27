@@ -20,8 +20,6 @@ from fb_analyzer.market_stats import market_stats
 def _fetch(url, timeout=15):
     """Simple HTTP GET."""
     ctx = ssl.create_default_context()
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE
 
     headers = {
         "User-Agent": (
